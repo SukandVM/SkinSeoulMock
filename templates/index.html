@@ -243,6 +243,9 @@
     }
 
     #ai-result { margin-top: 1rem; font-size: 0.95rem; }
+    #ai-result .ai-error { color: #c62828; white-space: pre-wrap; word-break: break-word; }
+    #ai-result details { margin-top: 0.5rem; font-size: 0.85rem; }
+    #ai-result pre { white-space: pre-wrap; word-break: break-word; }
 
     .ai-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
 
@@ -503,15 +506,16 @@
         const data = await res.json();
 
         if (!Array.isArray(data)) {
-          resultBox.innerHTML = `<p style="color:#c62828;">❌ ${escapeHtml(data.error || "Unexpected response")}</p>`;
+          resultBox.innerHTML = `<p class="ai-error">❌ ${escapeHtml(data.error || "Unexpected response")}</p>`;
           if (data.code && data.code !== "No code generated") {
-            resultBox.innerHTML += `<details><summary>Model output</summary><pre>${escapeHtml(data.code)}</pre></details>`;
+            const label = data.model ? `Model output (${data.model})` : "Model output";
+            resultBox.innerHTML += `<details><summary>${escapeHtml(label)}</summary><pre>${escapeHtml(data.code)}</pre></details>`;
           }
           return;
         }
 
         if (data.length === 0) {
-          resultBox.innerHTML = `<p style="color:#c62828;">AI returned an empty list.</p>`;
+          resultBox.innerHTML = `<p class="ai-error">AI returned an empty list.</p>`;
           return;
         }
 
@@ -522,7 +526,7 @@
         resultBox.innerHTML = `<p>✅ Displayed ${data.length} AI result${data.length === 1 ? "" : "s"}.</p>`;
         toast(`Showing ${data.length} AI results`);
       } catch (err) {
-        resultBox.innerHTML = `<p style="color:#c62828;">Request failed: ${escapeHtml(err.message)}</p>`;
+        resultBox.innerHTML = `<p class="ai-error">Request failed: ${escapeHtml(err.message)}</p>`;
       } finally {
         btn.disabled = false;
         btn.textContent = "Ask AI";

@@ -1,7 +1,5 @@
-import ast
 import datetime
 import os
-import re
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +13,13 @@ try:
 except ImportError:
     pass
 
-from agent_runner import AgentError, run_agent_prompt
+from agent_runner import (
+    LAST_RUN,
+    AgentError,
+    describe_candidates,
+    get_model_candidates,
+    run_agent_prompt,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "Mock_Skincare_Dataset - Data.csv"
@@ -31,10 +35,6 @@ manual_overrides = set()
 MAX_PROMPT_CHARS = 500
 MAX_TOP_N = 50
 VALID_SORTS = {"score", "views", "sales"}
-
-
-class InvalidAgentCodeError(ValueError):
-    """Raised when agent-generated code is not a safe `result = [...]` literal."""
 
 
 def compute_scores(df):
@@ -62,58 +62,6 @@ def get_ranked_products(top_n=5, sort_by="score"):
 
     return combined_df.head(top_n).to_dict(orient="records")
 
-
-def _strip_markdown_fences(code):
-    code = code.strip()
-    fence = re.sub(r"^```(?:python)?\s*|\s*```$", "", code, flags=re.MULTILINE).strip()
-    return fence if fence else code
-
-
-def extract_result_list(code):
-    """Safely extract `result = [...]` from agent output using the AST.
-
-    The code is never executed: only a top-level assignment whose value is a
-    plain list literal of strings is accepted.
-    """
-    if not code or not code.strip():
-        raise InvalidAgentCodeError("The model returned no code.")
-
-    code = _strip_markdown_fences(code)
-
-    try:
-        tree = ast.parse(code)
-    except SyntaxError as exc:
-        raise InvalidAgentCodeError(f"Generated code is not valid Python: {exc.msg}") from exc
-
-    for stmt in tree.body:
-        if not isinstance(stmt, ast.Assign):
-            continue
-        targets = stmt.targets
-        if len(targets) != 1 or not isinstance(targets[0], ast.Name):
-            continue
-        if targets[0].id != "result":
-            continue
-        try:
-            value = ast.literal_eval(stmt.value)
-        except (ValueError, TypeError, SyntaxError) as exc:
-            raise InvalidAgentCodeError(
-                "`result` must be a plain list literal, e.g. result = ['Product A']"
-            ) from exc
-        if not isinstance(value, list):
-            raise InvalidAgentCodeError("`result` must be a list.")
-        if not all(isinstance(item, str) for item in value):
-            raise InvalidAgentCodeError("`result` must contain only product name strings.")
-        return value
-
-    # The agent sometimes returns a bare list literal instead of an assignment.
-    try:
-        value = ast.literal_eval(code)
-    except (ValueError, TypeError, SyntaxError):
-        value = None
-    if isinstance(value, list) and all(isinstance(item, str) for item in value):
-        return value
-
-    raise InvalidAgentCodeError("No `result = [...]` assignment found in the model output.")
 
 
 def lookup_products(names):
@@ -164,6 +112,17 @@ def recommendations():
     return jsonify(get_ranked_products(top_n, sort_by))
 
 
+@app.route("/ai-status")
+def ai_status():
+    return jsonify({
+        "token_configured": bool(get_token()),
+        "model_requested": os.environ.get("HF_MODEL_ID"),
+        "provider": os.environ.get("HF_PROVIDER"),
+        "candidates": describe_candidates(),
+        "last_run": LAST_RUN,
+    })
+
+
 @app.route("/ai-recommendations", methods=["POST"])
 def ai_recommend():
     payload = request.get_json(silent=True) or {}
@@ -175,7 +134,6 @@ def ai_recommend():
     if len(prompt) > MAX_PROMPT_CHARS:
         return jsonify({"error": f"Prompt must be {MAX_PROMPT_CHARS} characters or fewer."}), 400
 
-    code = None
     if not get_token():
         return jsonify({
             "error": "No HuggingFace token configured. Set the HF_TOKEN environment variable.",
@@ -183,26 +141,32 @@ def ai_recommend():
         }), 502
 
     try:
-        code = run_agent_prompt(prompt, data)
-        names = extract_result_list(code)
-        records, missing = lookup_products(names)
+        result = run_agent_prompt(prompt, data)
+        records, missing = lookup_products(result.names)
 
         if not records:
             return jsonify({
                 "error": "The AI returned no products that match the dataset.",
-                "code": code,
+                "code": result.code,
+                "model": result.model,
                 "unmatched": missing,
             }), 422
 
         return jsonify(records)
 
     except AgentError as exc:
-        return jsonify({"error": str(exc), "code": code or "No code generated"}), 502
-    except InvalidAgentCodeError as exc:
-        return jsonify({"error": str(exc), "code": code or "No code generated"}), 422
+        app.logger.error("AI agent failure: %s", exc, exc_info=True)
+        return jsonify({
+            "error": str(exc),
+            "code": LAST_RUN.get("last_code") or "No code generated",
+            "model": LAST_RUN.get("model"),
+        }), 502
     except Exception as exc:
         app.logger.exception("Unexpected error in /ai-recommendations")
-        return jsonify({"error": f"Unexpected server error: {exc}", "code": code or "No code generated"}), 500
+        return jsonify({
+            "error": f"Unexpected server error: {exc}",
+            "code": LAST_RUN.get("last_code") or "No code generated",
+        }), 500
 
 
 @app.route("/override", methods=["POST"])
