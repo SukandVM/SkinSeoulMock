@@ -1,0 +1,23 @@
+# Virtual environment
+Lib/
+Scripts/
+Include/
+pyvenv.cfg
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment secrets
+.env
+
+# Logs
+logs/*.log
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store

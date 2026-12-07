@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Skincare Recommender</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-light: #f4f4f4;
+      --bg-dark: #1e1e2f;
+      --text-light: #333;
+      --text-dark: #eee;
+      --card-light: white;
+      --card-dark: #2c2c3c;
+      --accent: #007bff;
+      --muted-light: gray;
+      --muted-dark: #aaa;
+      --border-dark: #666;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Poppins", sans-serif;
+      margin: 2rem;
+      background: var(--bg-light);
+      color: var(--text-light);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    body.dark {
+      background: var(--bg-dark);
+      color: var(--text-dark);
+    }
+
+    h1 {
+      font-size: 2rem;
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+
+    .header {
+      position: relative;
+      max-width: 720px;
+      margin: 0 auto 1rem;
+    }
+
+    .toggle-theme {
+      position: absolute;
+      top: 0;
+      right: 0;
+      font-size: 0.85rem;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .controls {
+      max-width: 720px;
+      margin: 0 auto 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .controls label { font-size: 0.9rem; }
+
+    select {
+      padding: 0.45rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: var(--card-light);
+      color: inherit;
+    }
+
+    body.dark select {
+      background: #333;
+      color: white;
+      border-color: var(--border-dark);
+    }
+
+    .btn {
+      padding: 0.5rem 1rem;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .btn:hover { background: #0056b3; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: transparent;
+      color: inherit;
+      border: 1px solid #bbb;
+    }
+
+    .btn-ghost:hover { background: rgba(0, 0, 0, 0.06); }
+    body.dark .btn-ghost { border-color: var(--border-dark); }
+    body.dark .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: #fff3cd;
+      color: #856404;
+      font-weight: 600;
+    }
+
+    .leaderboard { max-width: 720px; margin: 0 auto; }
+
+    .leaderboard .card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      border-radius: 10px;
+      background: var(--card-light);
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+      transition: background 0.3s, transform 0.15s;
+    }
+
+    .leaderboard .card:hover { transform: translateY(-2px); }
+
+    body.dark .card { background: var(--card-dark); }
+
+    .rank {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--accent);
+      width: 2.5rem;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .card-body { flex: 1; min-width: 0; }
+
+    .card h3 {
+      margin: 0 0 0.25rem;
+      font-size: 1.05rem;
+      word-break: break-word;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted-light);
+    }
+
+    body.dark .card p { color: var(--muted-dark); }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 0.35rem;
+      font-size: 0.8rem;
+    }
+
+    .stats span { white-space: nowrap; }
+
+    .status-panel {
+      max-width: 720px;
+      margin: 0 auto 1rem;
+      padding: 1rem;
+      border-radius: 10px;
+      background: var(--card-light);
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    body.dark .status-panel { background: var(--card-dark); }
+
+    .status-panel.error {
+      background: #fdecea;
+      color: #b71c1c;
+    }
+
+    body.dark .status-panel.error {
+      background: rgba(183, 28, 28, 0.25);
+      color: #ff8a80;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid rgba(0, 123, 255, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: -0.15rem;
+      margin-right: 0.4rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .ai-box {
+      margin: 2.5rem auto 0;
+      padding: 1.5rem;
+      background: #e8f4ff;
+      border-radius: 12px;
+      max-width: 720px;
+    }
+
+    body.dark .ai-box { background: rgba(60, 60, 60, 0.4); }
+
+    .ai-box h3 { margin-top: 0; }
+
+    .ai-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 0.75rem;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      outline-color: var(--accent);
+      font-family: inherit;
+    }
+
+    body.dark input[type="text"] {
+      background: #333;
+      color: white;
+      border-color: var(--border-dark);
+    }
+
+    #ai-result { margin-top: 1rem; font-size: 0.95rem; }
+
+    .ai-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: #222;
+      color: #fff;
+      padding: 0.7rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 1000;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.error { background: #b71c1c; }
+
+    @media (max-width: 600px) {
+      body { margin: 1rem; }
+      h1 { font-size: 1.5rem; }
+      .header { display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+      .toggle-theme { position: static; }
+      .leaderboard .card { gap: 0.5rem; padding: 0.85rem; }
+      .rank { font-size: 1.1rem; width: 2rem; }
+      .stats { gap: 0.5rem; }
+      .ai-box { padding: 1rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <h1>🏆 Top Skincare Product Recommendations</h1>
+    <button class="toggle-theme" onclick="toggleTheme()">🌗 Toggle Dark Mode</button>
+  </div>
+
+  <div class="controls">
+    <label for="topN">Show</label>
+    <select id="topN" onchange="fetchRecommendations()">
+      <option value="5" selected>Top 5</option>
+      <option value="10">Top 10</option>
+      <option value="20">Top 20</option>
+    </select>
+
+    <label for="sortBy">Sort by</label>
+    <select id="sortBy" onchange="fetchRecommendations()">
+      <option value="score" selected>Score</option>
+      <option value="views">Views</option>
+      <option value="sales">Sales</option>
+    </select>
+
+    <button class="btn" onclick="fetchRecommendations()">↻ Refresh</button>
+    <button class="btn btn-ghost" id="backToBoard" style="display:none" onclick="showLeaderboard()">
+      ← Back to leaderboard
+    </button>
+    <button class="btn btn-ghost" id="clearOverrides" onclick="clearOverrides()">
+      Clear overrides <span id="overrideCount" class="badge">0</span>
+    </button>
+  </div>
+
+  <div class="status-panel" id="status" style="display:none"></div>
+
+  <div class="leaderboard" id="product-list"></div>
+
+  <div class="ai-box">
+    <h3>🤖 Ask AI to Filter or Re-rank Products</h3>
+    <div class="ai-row">
+      <input type="text" id="aiPrompt" maxlength="500"
+             placeholder="e.g. Show top 5 Tier A products by views"
+             onkeydown="if(event.key==='Enter'){sendAiPrompt();}" />
+      <button class="btn" id="aiBtn" onclick="sendAiPrompt()">Ask AI</button>
+    </div>
+    <div id="ai-result"></div>
+    <div class="ai-actions">
+      <small>AI runs on HuggingFace inference and can take up to a minute on first use.</small>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const state = { overridden: new Set(), viewingAI: false };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if (localStorage.getItem("theme") === "dark") {
+        document.body.classList.add("dark");
+      }
+      fetchRecommendations();
+      refreshOverrideCount();
+    });
+
+    function escapeHtml(value) {
+      const amp = "&" + "amp;", lt = "&" + "lt;", gt = "&" + "gt;",
+            quot = "&" + "quot;", apos = "&" + "#39;";
+      return String(value ?? "")
+        .replace(/&/g, amp)
+        .replace(/</g, lt)
+        .replace(/>/g, gt)
+        .replace(/"/g, quot)
+        .replace(/'/g, apos);
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark");
+      localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+    }
+
+    let toastTimer;
+    function toast(message, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.className = "show" + (isError ? " error" : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = ""; }, 3000);
+    }
+
+    function setStatus(html, isError = false) {
+      const el = document.getElementById("status");
+      if (!html) { el.style.display = "none"; el.innerHTML = ""; return; }
+      el.style.display = "block";
+      el.className = "status-panel" + (isError ? " error" : "");
+      el.innerHTML = html;
+    }
+
+    function showLeaderboard() {
+      state.viewingAI = false;
+      document.getElementById("backToBoard").style.display = "none";
+      document.getElementById("ai-result").innerHTML = "";
+      fetchRecommendations();
+    }
+
+    async function fetchRecommendations() {
+      const topN = document.getElementById("topN").value;
+      const sortBy = document.getElementById("sortBy").value;
+      state.viewingAI = false;
+      document.getElementById("backToBoard").style.display = "none";
+
+      setStatus('<span class="spinner"></span>Loading recommendations…');
+      document.getElementById("product-list").innerHTML = "";
+
+      try {
+        const res = await fetch(`/recommendations?top_n=${encodeURIComponent(topN)}&sort=${encodeURIComponent(sortBy)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+        setStatus(null);
+        renderLeaderboard(data);
+      } catch (err) {
+        setStatus(`<strong>Could not load recommendations.</strong><br>${escapeHtml(err.message)}<br><br>
+          <button class="btn" onclick="fetchRecommendations()">Retry</button>`, true);
+      }
+    }
+
+    function renderLeaderboard(products) {
+      const list = document.getElementById("product-list");
+      list.innerHTML = "";
+      if (!products.length) {
+        setStatus("No products to show.");
+        return;
+      }
+      products.forEach((p, index) => {
+        const name = p["Product Name"];
+        const overridden = state.overridden.has(name);
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="rank">#${index + 1}</div>
+          <div class="card-body">
+            <h3>${escapeHtml(name)} ${overridden ? '<span class="badge">Pinned</span>' : ""}</h3>
+            <p>${escapeHtml(p["Brand"] ?? "")} · Tier ${escapeHtml(p["Brand Tier"] ?? "?")}${
+              p["Price (USD)"] != null ? ` · $${escapeHtml(Number(p["Price (USD)"]).toFixed(2))}` : ""
+            }</p>
+            <div class="stats">
+              <span>👁 Views: ${escapeHtml(p["Views Last Month"])}</span>
+              <span>🛒 Sales: ${escapeHtml(p["Volume Sold Last Month"])}</span>
+              ${p["score"] != null ? `<span>⭐ Score: ${escapeHtml(Number(p["score"]).toFixed(1))}</span>` : ""}
+            </div>
+          </div>
+          <div>
+            <button class="btn ${overridden ? "btn-ghost" : ""}" ${overridden ? "disabled" : ""}
+              onclick="override(${escapeHtml(JSON.stringify(String(name)))})">
+              ${overridden ? "Pinned" : "Override"}
+            </button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function override(name) {
+      try {
+        const res = await fetch("/override", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ product_name: name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || data.error || "Override failed");
+        state.overridden.add(name);
+        toast("Override applied: " + name);
+        refreshOverrideCount();
+        if (state.viewingAI) showLeaderboard();
+        else fetchRecommendations();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function clearOverrides() {
+      try {
+        const res = await fetch("/reset", { method: "POST" });
+        if (!res.ok) throw new Error("Reset failed");
+        state.overridden.clear();
+        refreshOverrideCount();
+        toast("Overrides cleared");
+        fetchRecommendations();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function refreshOverrideCount() {
+      try {
+        const res = await fetch("/overrides");
+        const data = await res.json();
+        state.overridden = new Set(Array.isArray(data) ? data : []);
+        document.getElementById("overrideCount").textContent = state.overridden.size;
+        document.getElementById("clearOverrides").disabled = state.overridden.size === 0;
+      } catch (_) { /* non-fatal */ }
+    }
+
+    async function sendAiPrompt() {
+      const prompt = document.getElementById("aiPrompt").value.trim();
+      const resultBox = document.getElementById("ai-result");
+      const btn = document.getElementById("aiBtn");
+
+      if (!prompt) {
+        toast("Please enter a prompt first.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Thinking…";
+      resultBox.innerHTML = '<span class="spinner"></span>Asking the AI… (can take up to a minute)';
+
+      try {
+        const res = await fetch("/ai-recommendations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+
+        const data = await res.json();
+
+        if (!Array.isArray(data)) {
+          resultBox.innerHTML = `<p style="color:#c62828;">❌ ${escapeHtml(data.error || "Unexpected response")}</p>`;
+          if (data.code && data.code !== "No code generated") {
+            resultBox.innerHTML += `<details><summary>Model output</summary><pre>${escapeHtml(data.code)}</pre></details>`;
+          }
+          return;
+        }
+
+        if (data.length === 0) {
+          resultBox.innerHTML = `<p style="color:#c62828;">AI returned an empty list.</p>`;
+          return;
+        }
+
+        state.viewingAI = true;
+        document.getElementById("backToBoard").style.display = "";
+        renderLeaderboard(data);
+        setStatus(null);
+        resultBox.innerHTML = `<p>✅ Displayed ${data.length} AI result${data.length === 1 ? "" : "s"}.</p>`;
+        toast(`Showing ${data.length} AI results`);
+      } catch (err) {
+        resultBox.innerHTML = `<p style="color:#c62828;">Request failed: ${escapeHtml(err.message)}</p>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ask AI";
+      }
+    }
+  </script>
+</body>
+</html>
